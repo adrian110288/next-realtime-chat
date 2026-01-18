@@ -1,12 +1,23 @@
+import { redis } from "@/lib/redis";
 import { Elysia, t } from "elysia";
+import { nanoid } from "nanoid";
 
-const app = new Elysia({ prefix: "/api" })
-.get("/", "Hello Nextjs")
-.post("/", ({ body }) => body, {
-        body: t.Object({
-            name: t.String(),
-        }),
+const ROOM_TTL_SECONDS = 60 * 10;
+
+const rooms = new Elysia({ prefix: "/room" }).post("/", async () => {
+    const roomId = nanoid();
+
+    await redis.hset(`room:${roomId}`, {
+        connected: [],
+        createdAt: Date.now(),
     });
+
+    await redis.expire(`room:${roomId}`, ROOM_TTL_SECONDS);
+
+    return { roomId };
+});
+
+const app = new Elysia({ prefix: "/api" }).use(rooms);
 
 export type App = typeof app;
 
