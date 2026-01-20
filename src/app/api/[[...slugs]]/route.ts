@@ -30,40 +30,64 @@ const messageQuerySchema = z.object({
 
 const messages = new Elysia({ prefix: "/messages" })
     .use(authMiddleware)
-    .post("/", async ({ body, auth }) => {
+    .post(
+        "/",
+        async ({ body, auth }) => {
+            const { sender, text } = body;
+            const { roomId } = auth;
 
-        const { sender, text } = body;
-        const { roomId } = auth;
+            const roomExists = await redis.exists(`room:${roomId}`);
 
-        const roomExists = await redis.exists(`room:${roomId}`);
+            if (!roomExists) {
+                return { error: "Room not found" };
+            }
 
-        if (!roomExists) {
-            return { error: "Room not found" };
-        }
+            const message: Message = {
+                id: nanoid(),
+                sender,
+                text,
+                timestamp: Date.now(),
+                roomId,
+            };
 
-        const message: Message = {
-            id: nanoid(),
-            sender,
-            text,
-            timestamp: Date.now(),
-            roomId
-        };
+            await redis.rpush(`messages:${roomId}`, {
+                ...message,
+                token: auth.token,
+            });
 
-        await redis.rpush(`messages:${roomId}`, { ...message, token: auth.token });
+            await realtime.channel(roomId).emit("chat.message", message);
 
-        await realtime.channel(roomId).emit("chat.message", message);
+            const remaining = await redis.ttl(`room:${roomId}`);
 
-        const remaining = await redis.ttl(`room:${roomId}`);
-
-        await redis.expire(`messages:${roomId}`, remaining);
-        await redis.expire(`history:${roomId}`, remaining);
-        await redis.expire(roomId, remaining);
-
-        
-    }, {
-        query: messageQuerySchema,
-        body: messageSchema,
-    });
+            await redis.expire(`messages:${roomId}`, remaining);
+            await redis.expire(`history:${roomId}`, remaining);
+            await redis.expire(roomId, remaining);
+        },
+        {
+            query: messageQuerySchema,
+            body: messageSchema,
+        },
+    )
+    .get(
+        "/",
+        async ({ auth }) => {
+            const { roomId, token } = auth;
+            const messages = await redis.lrange<Message>(
+                `messages:${roomId}`,
+                0,
+                -1,
+            );
+            return {
+                messages: messages.map((m) => ({
+                    ...m,
+                    token: m.token === token ? m.token : undefined,
+                })),
+            };
+        },
+        {
+            query: messageQuerySchema,
+        },
+    );
 
 const app = new Elysia({ prefix: "/api" }).use(rooms).use(messages);
 
