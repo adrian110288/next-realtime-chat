@@ -1,13 +1,23 @@
 "use client";
 
+import { useUsername } from "@/hooks/use-username";
 import { api } from "@/lib/eden";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useUsername } from "@/hooks/use-username";
+import { Suspense } from "react";
 
-export default function Home() {
+const Page = () => {
+    return (
+        <Suspense>
+            <Lobby />
+        </Suspense>
+    );
+};
+
+export default Page;
+
+function Lobby() {
     const { identity } = useUsername();
-
     const router = useRouter();
 
     const searchParams = useSearchParams();
@@ -16,10 +26,10 @@ export default function Home() {
 
     const { mutate: createRoom } = useMutation({
         mutationFn: async () => {
-            const response = await api.room.post();
+            const res = await api.room.post();
 
-            if (response.data?.roomId !== undefined) {
-                router.push(`/room/${response.data.roomId}`);
+            if (res.status === 200) {
+                router.push(`/room/${res.data?.roomId}`);
             }
         },
     });
@@ -57,29 +67,33 @@ export default function Home() {
                         </p>
                     </div>
                 )}
+
                 <div className="text-center space-y-2">
                     <h1 className="text-2xl font-bold tracking-tight text-green-500">
-                        {">"}private_chat{" "}
+                        {">"}private_chat
                     </h1>
                     <p className="text-zinc-500 text-sm">
                         A private, self-destructing chat room.
                     </p>
                 </div>
+
                 <div className="border border-zinc-800 bg-zinc-900/50 p-6 backdrop-blur-md">
                     <div className="space-y-5">
                         <div className="space-y-2">
                             <label className="flex items-center text-zinc-500">
-                                Your identity
+                                Your Identity
                             </label>
+
                             <div className="flex items-center gap-3">
                                 <div className="flex-1 bg-zinc-950 border border-zinc-800 p-3 text-sm text-zinc-400 font-mono">
                                     {identity}
                                 </div>
                             </div>
                         </div>
+
                         <button
-                            className="w-full bg-zinc-100 text-black p-3 text-sm font-bold hover:bg-zinc-50 hover:text-black transition-colors mt-2 cursor-pointer disabled:opacity-50"
                             onClick={() => createRoom()}
+                            className="w-full bg-zinc-100 text-black p-3 text-sm font-bold hover:bg-zinc-50 hover:text-black transition-colors mt-2 cursor-pointer disabled:opacity-50"
                         >
                             CREATE SECURE ROOM
                         </button>
