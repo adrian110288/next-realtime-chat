@@ -2,41 +2,18 @@
 
 import { api } from "@/lib/eden";
 import { useMutation } from "@tanstack/react-query";
-import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-
-const ANIMALS = ["wolf", "fox", "bear", "shark"];
-
-const STORAGE_KEY = "chat-identity";
-
-const generateIdentity = () => {
-    const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-    return `anonymous-${animal}-${nanoid(5)}`;
-};
+import { useUsername } from "@/hooks/use-username";
 
 export default function Home() {
-    const [identity, setIdentity] = useState("");
-    const router = useRouter();
+    const { identity } = useUsername();
 
-    useEffect(() => {
-        const main = () => {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            if (stored) {
-                setIdentity(stored);
-            } else {
-                const newIdentity = generateIdentity();
-                localStorage.setItem(STORAGE_KEY, newIdentity);
-                setIdentity(newIdentity);
-            }
-        };
-        main();
-    }, []);
+    const router = useRouter();
 
     const { mutate: createRoom } = useMutation({
         mutationFn: async () => {
             const response = await api.room.post();
-            
+
             if (response.data?.roomId !== undefined) {
                 router.push(`/room/${response.data.roomId}`);
             }

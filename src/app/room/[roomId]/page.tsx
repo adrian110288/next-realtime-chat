@@ -1,9 +1,14 @@
 "use client";
 
+import { useUsername } from "@/hooks/use-username";
+import { api } from "@/lib/eden";
+import { useMutation } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
 
 export default function RoomPage() {
+    const { identity } = useUsername();
+
     const { roomId } = useParams<{ roomId: string }>();
 
     const [copied, setCopied] = useState(false);
@@ -24,6 +29,22 @@ export default function RoomPage() {
             setCopied(false);
         }, 2000);
     };
+
+    const { mutate: sendMessage, isPending: isSending } = useMutation({
+        mutationFn: async ({ text }: { text: string }) => {
+            await api.messages.post(
+                {
+                    sender: identity,
+                    text: text,
+                },
+                {
+                    query: {
+                        roomId,
+                    },
+                },
+            );
+        },
+    });
 
     const formatTimeRemaining = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
@@ -87,14 +108,23 @@ export default function RoomPage() {
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={(e) => {
                                 if (e.key === "Enter" && input.trim()) {
-                                    // TODO: Send message
+                                    sendMessage({ text: input });
+                                    setInput("");
                                     inputRef.current?.focus();
                                 }
                             }}
                             className="w-full bg-black border border-zinc-800 focus:border-zinc-700 focus:outline-none transition-colors text-zinc-100 placeholder:text-zinc-700 py-3 pl-8 pr-4 text-sm"
                         />
                     </div>
-                    <button className="bg-zinc-800 text-zinc-400 px-6 text-sm font-bold hover:text-zinc-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                    <button
+                        onClick={() => {
+                            sendMessage({ text: input });
+                            setInput("");
+                            inputRef.current?.focus();
+                        }}
+                        disabled={!input.trim() || isSending}
+                        className="bg-zinc-800 text-zinc-400 px-6 text-sm font-bold hover:text-zinc-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
                         SEND
                     </button>
                 </div>
